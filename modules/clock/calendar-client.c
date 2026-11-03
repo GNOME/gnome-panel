@@ -457,10 +457,16 @@ make_isodate_for_day_begin (int day,
   return utctime != -1 ? isodate_from_time_t (utctime) : NULL;
 }
 
+#if ICAL_CHECK_VERSION(4, 0, 0)
+typedef ICalTime * (* GetICalPropFunc) (const ICalProperty *prop);
+#else
+typedef ICalTime * (* GetICalPropFunc) (ICalProperty *prop);
+#endif
+
 static time_t
 get_time_from_property (ICalComponent    *icomp,
                         ICalPropertyKind  prop_kind,
-                        ICalTime         * (* get_prop_func) (ICalProperty *prop),
+                        GetICalPropFunc   get_prop_func,
                         ICalTimezone     *default_zone)
 {
   ICalProperty *prop;
@@ -622,7 +628,13 @@ get_component_is_all_day (ICalComponent *component,
   duration = i_cal_property_get_duration (prop);
   g_object_unref (prop);
 
+#if ICAL_CHECK_VERSION(4, 0, 0)
+  /* as_seconds() rejects days/weeks; as_utc_seconds() keeps the old
+   * as_int() behaviour of counting a day as 24 hours */
+  is_all_day = i_cal_duration_as_utc_seconds (duration) % 86400 == 0;
+#else
   is_all_day = i_cal_duration_as_int (duration) % 86400 == 0;
+#endif
   g_object_unref (duration);
 
   return is_all_day;
